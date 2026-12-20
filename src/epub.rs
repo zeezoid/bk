@@ -42,20 +42,40 @@ impl Epub {
         }
         Ok(epub)
     }
-    fn get_text(&mut self, name: &str) -> String {
-        let mut text = String::new();
+
+    //00000000000000000000
+    fn get_text(&mut self, name: &str) -> Option<String> {
+        let normalized = normalize(name);
+        let found = if self.container.by_name(name).is_ok() {
+            name.to_string()
+        } else if self.container.by_name(&normalized).is_ok() {
+            normalized
+        } else {
+            // last resort: case-insensitive match
+            self.container
+                .file_names()
+                .find(|n| n.eq_ignore_ascii_case(&normalized))
+                .map(String::from)?
+        };
+        let mut bytes = Vec::new();
         self.container
-            .by_name(name)
-            .unwrap()
-            .read_to_string(&mut text)
-            .unwrap();
-        text
+            .by_name(&found)
+            .ok()?
+            .read_to_end(&mut bytes)
+            .ok()?;
+        Some(String::from_utf8_lossy(&bytes).into_owned())
     }
+    //00000000000000000000
+
     fn get_chapters(&mut self, spine: Vec<(String, String)>) {
         for (title, path) in spine {
             // https://github.com/RazrFalcon/roxmltree/issues/12
             // UnknownEntityReference for HTML entities
-            let xml = self.get_text(&format!("{}{}", self.rootdir, path));
+            //00000000000000000000
+            let Some(xml) = self.get_text(&format!("{}{}", self.rootdir, path)) else {
+                continue;
+            };
+            //00000000000000000000
             let opt = ParsingOptions { allow_dtd: true };
             let doc = Document::parse_with_options(&xml, opt).unwrap();
             let body = doc.root_element().last_element_child().unwrap();
@@ -89,7 +109,12 @@ impl Epub {
         }
     }
     fn get_spine(&mut self) -> Vec<(String, String)> {
-        let xml = self.get_text("META-INF/container.xml");
+        // let xml = self.get_text("META-INF/container.xml");
+        //00000000000000000000
+        let xml = self
+            .get_text("META-INF/container.xml")
+            .expect("missing META-INF/container.xml");
+        //00000000000000000000
         let doc = Document::parse(&xml).unwrap();
         let path = doc
             .descendants()
@@ -97,7 +122,10 @@ impl Epub {
             .unwrap()
             .attribute("full-path")
             .unwrap();
-        let xml = self.get_text(path);
+        // let xml = self.get_text(path);
+        //00000000000000000000
+        let xml = self.get_text(path).expect("OPF file not found in archive");
+        //00000000000000000000
         let doc = Document::parse(&xml).unwrap();
 
         // zip expects unix path even on windows
@@ -311,4 +339,39 @@ fn epub3(doc: Document, nav: &mut HashMap<String, String>) {
                 .collect();
             nav.insert(path, text);
         });
+}
+
+// resolve "." / ".." segments and percent-escapes so zip lookups match
+fn normalize(path: &str) -> String {
+    let mut parts: Vec<String> = Vec::new();
+    for seg in path.split('/') {
+        match seg {
+            "" | "." => {}
+            ".." => {
+                parts.pop();
+            }
+            s => parts.push(percent_decode(s)),
+        }
+    }
+    parts.join("/")
+}
+
+fn percent_decode(s: &str) -> String {
+    let b = s.as_bytes();
+    let mut out = Vec::with_capacity(b.len());
+    let mut i = 0;
+    while i < b.len() {
+        if b[i] == b'%' && i + 2 < b.len() + 0 {
+            if let Ok(hex) = std::str::from_utf8(&b[i + 1..i + 3]) {
+                if let Ok(v) = u8::from_str_radix(hex, 16) {
+                    out.push(v);
+                    i += 3;
+                    continue;
+                }
+            }
+        }
+        out.push(b[i]);
+        i += 1;
+    }
+    String::from_utf8_lossy(&out).into_owned()
 }
