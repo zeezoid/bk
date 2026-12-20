@@ -127,23 +127,44 @@ impl Epub {
             .for_each(|n| {
                 manifest.insert(n.attribute("id").unwrap(), n.attribute("href").unwrap());
             });
-        if doc.root_element().attribute("version") == Some("3.0") {
-            let path = manifest_node
-                .children()
-                .find(|n| n.attribute("properties") == Some("nav"))
-                .unwrap()
-                .attribute("href")
-                .unwrap();
+
+
+
+        // 00000000000000000000
+        // some "3.0" books only ship a legacy ncx.
+        let nav_href = manifest_node
+            .children()
+            .filter(Node::is_element)
+            .find(|n| {
+                n.attribute("properties")
+                    .is_some_and(|p| p.split_ascii_whitespace().any(|v| v == "nav"))
+            })
+            .and_then(|n| n.attribute("href"));
+        let ncx_href = spine_node
+            .attribute("toc")
+            .and_then(|id| manifest.get(id).copied())
+            .or_else(|| {
+                manifest_node
+                    .children()
+                    .filter(Node::is_element)
+                    .find(|n| n.attribute("media-type") == Some("application/x-dtbncx+xml"))
+                    .and_then(|n| n.attribute("href"))
+            })
+            .or_else(|| manifest.get("ncx").copied());
+
+        if let Some(path) = nav_href {
             let xml = self.get_text(&format!("{}{}", self.rootdir, path));
             let doc = Document::parse(&xml).unwrap();
             epub3(doc, &mut nav);
-        } else {
-            let id = spine_node.attribute("toc").unwrap_or("ncx");
-            let path = manifest.get(id).unwrap();
+        } else if let Some(path) = ncx_href {
             let xml = self.get_text(&format!("{}{}", self.rootdir, path));
             let doc = Document::parse(&xml).unwrap();
             epub2(doc, &mut nav);
         }
+        // no toc at all: chapters just get numbered labels (the existing `unwrap_or_else(|| i.to_string())` below already handles that)
+        // 00000000000000000000
+
+
         spine_node
             .children()
             .filter(Node::is_element)
