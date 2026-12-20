@@ -181,13 +181,15 @@ impl Epub {
             .or_else(|| manifest.get("ncx").copied());
 
         if let Some(path) = nav_href {
-            let xml = self.get_text(&format!("{}{}", self.rootdir, path));
-            let doc = Document::parse(&xml).unwrap();
-            epub3(doc, &mut nav);
+            if let Some(xml) = self.get_text(&format!("{}{}", self.rootdir, path)) {
+                let doc = Document::parse(&xml).unwrap();
+                epub3(doc, &mut nav);
+            }
         } else if let Some(path) = ncx_href {
-            let xml = self.get_text(&format!("{}{}", self.rootdir, path));
-            let doc = Document::parse(&xml).unwrap();
-            epub2(doc, &mut nav);
+            if let Some(xml) = self.get_text(&format!("{}{}", self.rootdir, path)) {
+                let doc = Document::parse(&xml).unwrap();
+                epub2(doc, &mut nav);
+            }
         }
         // no toc at all: chapters just get numbered labels (the existing `unwrap_or_else(|| i.to_string())` below already handles that)
         // 00000000000000000000
