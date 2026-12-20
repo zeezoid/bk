@@ -11,11 +11,7 @@ Forked from [aeosynth/bk](https://github.com/aeosynth/bk)
 - Bookmarks
 
 # Install
-Install from crates.io:
-
-    cargo install bk
-
-or from github:
+Install from github:
 
     git clone https://github.com/zeezoid/bk
     cargo install --path bk
@@ -61,3 +57,5 @@ Check if your terminal supports italics:
 
 # Original Project
 <https://github.com/aeosynth/bk>
+
+This project is independently maintained and is not officially affiliated with the original author.
