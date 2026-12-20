@@ -14,7 +14,10 @@ Forked from [aeosynth/bk](https://github.com/aeosynth/bk)
 Install from github:
 
     git clone https://github.com/zeezoid/bk
-    cargo install --path bk
+    cd bk
+    cargo install --path .
+
+
 
 # Usage
 
@@ -53,7 +56,7 @@ Check if your terminal supports italics:
 | additional formats | ❌ | FictionBook, Mobi, AZW3 |
 | external integration | see 1 | dictionary |
 
-1: you can use the `--meta` switch to use `bk` as a file previewer with eg [nnn](https://github.com/jarun/nnn/)
+1: you can use the `--meta` switch to use `bk` as a file previewer with eg  [yazi](https://github.com/sxyazi/yazi) and [nnn](https://github.com/jarun/nnn/)
 
 # Original Project
 <https://github.com/aeosynth/bk>
